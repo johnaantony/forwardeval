@@ -82,6 +82,8 @@ export function TestAuthorship({ run }: { run: RunResult }) {
   }
 
   const jc = run.summary.judgeCalibration;
+  /** A suite can only miss a bug that is there: llm_missed is read out of these. */
+  const expertFailed = ta.comparedTasks - ta.humanPassAt1;
 
   return (
     <div className="space-y-6">
@@ -148,9 +150,9 @@ export function TestAuthorship({ run }: { run: RunResult }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
         <Kpi
           label="LLM missed"
-          tone={ta.llmMissed > 0 ? "fail" : "pass"}
-          value={ta.llmMissed}
-          sub="LLM tests passed, expert failed"
+          tone={ta.llmMissed > 0 ? "fail" : expertFailed > 0 ? "pass" : undefined}
+          value={`${ta.llmMissed} of ${expertFailed}`}
+          sub={expertFailed > 0 ? "of the solutions the expert failed" : "nothing to miss: the expert failed none"}
         />
         <Kpi label="Agreement" value={pct(ta.agreementRate)} sub={`${ta.agree}/${ta.comparedTasks} tasks`} />
         <Kpi label="LLM stricter" tone="warn" value={ta.llmStricter} sub="LLM failed, expert passed" />
@@ -201,21 +203,32 @@ export function TestAuthorship({ run }: { run: RunResult }) {
           </p>
         ) : ta.llmStricter > 0 ? (
           <p className="text-sm text-slate-300">
-            On this run the LLM-authored suite never passed a solution the expert's suite caught as
-            wrong. It disagreed in the other direction: on{" "}
+            {expertFailed === 0
+              ? "Every solution on this run passed the expert's suite, so there was nothing for the LLM-authored suite to miss, and this run cannot show whether it catches bugs. "
+              : "On this run the LLM-authored suite never passed a solution the expert's suite caught as wrong. "}
+            It disagreed in the other direction: on{" "}
             <span className="font-semibold text-warn">{ta.llmStricter}</span> of {ta.comparedTasks}{" "}
             compared tasks it <span className="text-warn">failed a solution the expert's suite
-            passed</span>. That is usually over-constraint, not extra rigor: the LLM filled in a
-            behavior the task prompt left unspecified, then tested its own answer. Treat these as a
-            spec-review queue. Verdict for this run came from the{" "}
+            passed</span>. That usually means the task prompt leaves something unsaid, and the two
+            authors filled the gap differently. Treat these as a spec-review queue. Verdict for this run came from the{" "}
             <span className="font-mono">{ta.verdictSource}</span> suite.
           </p>
         ) : (
           <p className="text-sm text-slate-300">
-            On this run the LLM-authored suites matched the expert's verdict everywhere they were
-            compared. That is a real (and useful) signal too: for these tasks, LLM-generated tests
-            were sufficient. The value of the comparison is knowing <em>which</em> tasks need the
-            expert, not assuming all of them do.
+            {expertFailed === 0 ? (
+              <>
+                On this run the LLM-authored suites matched the expert's verdict everywhere, but every
+                solution passed, so the match only shows the LLM's tests raised no false alarms.
+                Whether they would catch a bug needs code that is broken.
+              </>
+            ) : (
+              <>
+                On this run the LLM-authored suites matched the expert's verdict everywhere they were
+                compared, including the {expertFailed} solution{expertFailed === 1 ? "" : "s"} the
+                expert's suite failed. The value of the comparison is knowing <em>which</em> tasks need
+                the expert, not assuming all of them do.
+              </>
+            )}
           </p>
         )}
       </Card>

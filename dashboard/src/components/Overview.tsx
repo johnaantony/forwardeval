@@ -69,8 +69,12 @@ export function Overview({ run, onNavigate }: { run: RunResult; onNavigate?: (ta
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <RoiStat
               label="LLM tests missed"
-              value={String(s.testAuthorship.llmMissed)}
-              hint="LLM suite passed, expert caught the bug"
+              value={`${s.testAuthorship.llmMissed} of ${s.testAuthorship.comparedTasks - s.testAuthorship.humanPassAt1}`}
+              hint={
+                s.testAuthorship.humanPassAt1 === s.testAuthorship.comparedTasks
+                  ? "nothing to miss: every solution passed the expert suite"
+                  : "of the solutions the expert suite failed"
+              }
               tone={s.testAuthorship.llmMissed > 0 ? "fail" : undefined}
             />
             <RoiStat
@@ -212,7 +216,7 @@ export function Overview({ run, onNavigate }: { run: RunResult; onNavigate?: (ta
         <div className="rounded-lg border border-warn/30 bg-warn/10 p-3 text-xs text-warn">
           <Tag tone="accent">demo data</Tag>{" "}
           Test verdicts and test output in this run are real (Python actually executed against the hidden
-          suites). Transcripts and token counts are simulated. Regenerate with a live run:{" "}
+          suites). Transcripts and token counts are simulated, and the "LLM-written" test suites were written by hand. Regenerate with a live run:{" "}
           <code className="font-mono">npm run eval</code>.
         </div>
       )}
@@ -256,6 +260,7 @@ function StartHere({ run, onNavigate }: { run: RunResult; onNavigate?: (tab: Tab
   }
 
   if (ta) {
+    const expertFailed = ta.comparedTasks - ta.humanPassAt1;
     if (ta.llmMissed > 0) {
       findings.push({
         headline: `LLM-written tests waved through ${ta.llmMissed} broken solution${ta.llmMissed === 1 ? "" : "s"}`,
@@ -264,14 +269,18 @@ function StartHere({ run, onNavigate }: { run: RunResult; onNavigate?: (tab: Tab
       });
     } else if (ta.llmStricter > 0) {
       findings.push({
-        headline: "LLM-written tests were stricter, not laxer",
-        detail: `Zero cases where the model's suite passed code the expert caught, and ${ta.llmStricter} where it failed correct code by enforcing a requirement the prompt never stated. Both trace back to an under-specified prompt, which makes an LLM-authored suite a usable spec-ambiguity detector even when it is a bad grader.`,
+        headline: `LLM-written tests failed ${ta.llmStricter} solution${ta.llmStricter === 1 ? "" : "s"} the expert suite passed`,
+        detail: `The two suites read the prompt differently, which usually means the prompt leaves something unsaid, so treat these as a spec-review queue. ${
+          expertFailed === 0
+            ? "This run cannot show whether the LLM's tests catch bugs: every solution passed the expert suite, so there was nothing to miss."
+            : `They missed none of the ${expertFailed} solution${expertFailed === 1 ? "" : "s"} the expert suite failed.`
+        }`,
         action: { label: "See the comparison", tab: "authorship" },
       });
     } else {
       findings.push({
         headline: `Expert and LLM-authored suites agreed on ${ta.agree}/${ta.comparedTasks} tasks`,
-        detail: `${pct(ta.agreementRate)} agreement. Agreement is not a licence: the per-category bands say where a judge could gate unsupervised and where the sample is too small to claim anything.`,
+        detail: `${pct(ta.agreementRate)} agreement.${expertFailed === 0 ? " Every solution passed the expert suite, so this only shows the LLM's tests raised no false alarms." : ""} Agreement is not a licence: the per-category bands say where a judge could gate unsupervised and where the sample is too small to claim anything.`,
         action: { label: "See the trust bands", tab: "authorship" },
       });
     }
@@ -300,8 +309,8 @@ function StartHere({ run, onNavigate }: { run: RunResult; onNavigate?: (tab: Tab
       </SectionTitle>
       {run._demo && (
         <div className="mb-3 text-xs text-warn">
-          <Tag tone="accent">demo data</Tag> Verdicts are real; transcripts and token counts are
-          simulated. Switch to a live run before reading these as measurements.
+          <Tag tone="accent">demo data</Tag> Verdicts are real; transcripts, token counts and the
+          "LLM-written" tests are made up. Switch to a live run before reading these as measurements.
         </div>
       )}
       <ol className="space-y-3">

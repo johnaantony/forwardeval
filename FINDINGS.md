@@ -1,6 +1,8 @@
 # FINDINGS
 
 > **Data source:** the first real run, `results/2026-07-28-sonnet5-baseline-be74d362.json`. 17 tasks, model `claude-sonnet-5`, `--tests both`, max-turns 6, one attempt per task. Everything below is measured: real transcripts, real API token counts, real model-authored test suites, real deterministic verdicts. The seeded demo runs (`results/2026-06-20-*.json`) stay in the repo so the dashboard works without an API key; the section "What the demo data got wrong" compares the two deliberately.
+>
+> **Corrected 2026-12-21.** The July version of this page said the LLM-written tests missed nothing and called them pessimistic. That zero was the only possible answer: every solution passed the expert suite, so there was nothing to miss. The test that settles it is in [Correction: the zero meant nothing](#correction-the-zero-meant-nothing).
 
 ## Headline: the suite saturates
 
@@ -31,7 +33,7 @@ Exactly one task required rework, and it was not one of the `hard` ones:
 
 **The lesson: the difficulty labels no longer predict effort.** Difficulty was assigned by human intuition about what looks hard (state machines, caches, rate limiters). The agent's actual friction sat on an "easy" string-manipulation task with an under-specified edge case. When correctness saturates, behavior data is the only thing left that ranks tasks, and it ranks them differently than the labels do.
 
-## Judge calibration: the LLM suites were pessimistic, not permissive
+## Judge calibration: two false alarms, and no way to see a miss
 
 The run authored a fresh test suite with the model for all 17 tasks (287 LLM-written tests against 136 expert-written ones) and compared verdicts on the same solutions.
 
@@ -40,23 +42,49 @@ The run authored a fresh test suite with the model for all 17 tasks (287 LLM-wri
 | Agreement | 15/17 (**88.2%**) |
 | Wilson 95% interval | 65.7% to 96.7% |
 | Overall band | `supervised` |
-| `llm_missed` (LLM passed, expert failed) | **0** |
+| `llm_missed` (LLM passed, expert failed) | **0**, of 0 the expert suite failed |
 | `llm_stricter` (LLM failed, expert passed) | **2** |
 | pass@1 if the expert suite were the gate | 17/17 |
 | pass@1 if the LLM suite were the gate | 15/17 |
 
+**Every solution passed the expert suite**, so the 15 of 17 counts false alarms only, and `llm_missed` could not have been anything but zero.
+
 **Nothing reached the `autonomous` band**, which requires both 90% agreement and n >= 10 in a category. With 17 tasks across 5 categories, per-category n runs 2 to 5, so most cells honestly report `insufficient_data` or a `supervised` band with an interval wide enough to be useless for a gating decision. That is the correct answer, not a disappointing one: **17 tasks cannot license an unsupervised LLM gate**, and the report says so instead of implying otherwise.
 
-### Both disagreements were the LLM inventing a requirement
+### Both disagreements came from something the prompt never says
 
-This is the finding worth reading the transcripts for. Neither disagreement was the LLM catching something the expert missed:
+This is the finding worth reading the transcripts for. Each time, the LLM's suite tested a case the prompt leaves open:
 
-1. **`snake-to-camel` (easy, edge_cases).** The LLM suite asserted `to_camel("_leading") == "Leading"`. The solution returned `"leading"`. The prompt never specified how a leading underscore should be treated, so the LLM picked a behavior, wrote it as an assertion, and failed correct code against it.
-2. **`lru-cache` (hard, refactor).** The LLM wrote 13 tests where the expert wrote 5, and one errored outright with `KeyError: 'dictionary is empty'`, testing a scenario the spec never defined.
+1. **`snake-to-camel` (easy, edge_cases).** The LLM suite asserted `to_camel("_leading") == "Leading"`. The solution returned `"leading"`, which is what the expert suite wants. The prompt never mentions a leading underscore, and read word for word it backs the LLM: the first segment is empty, and every later segment gets a capital. The expert's rule appears only as a hint, in a comment in the starter code. The LLM saw that comment too. Its own note warns against "a spurious capitalized letter", and its assertion then asks for one.
+2. **`lru-cache` (hard, refactor).** The LLM wrote 13 tests where the expert wrote 5, and one errored outright with `KeyError: 'dictionary is empty'`: it built a cache with a capacity of zero, which the prompt never mentions. The solution crashes there, and the expert suite never asks.
 
-**The pattern: `llm_stricter` here means over-constraint, not extra rigor.** When a spec is ambiguous, an LLM writing tests does not flag the ambiguity, it resolves the ambiguity silently and then enforces its private resolution as though it were the requirement. The failure is a false negative (rejecting correct work), which is the opposite direction of the failure mode this project was built to warn about.
+**The pattern: `llm_stricter` points at a gap in the prompt.** When a spec is ambiguous, an LLM writing tests does not flag the ambiguity. It picks a reading and enforces it as the requirement. So does an expert: on `_leading`, the rule that never reached the prompt was the expert's.
 
-Both diagnoses point at the same root cause: **the task prompt is under-specified**, and the expert suite quietly compensated because the same person wrote both. That is a real defect in the tasks that only surfaced because a second, independent author was asked to write tests from the prompt alone. **An LLM-authored suite is a usable spec-ambiguity detector even when it is a bad grader.**
+Both diagnoses point at the same root cause: **the task prompt is under-specified**, and the expert suite quietly compensated because the same person wrote both. That is a real defect in the tasks that only surfaced because a second author was asked to write tests without seeing the expert's. **An LLM-authored suite is a usable spec-ambiguity detector.**
+
+## Correction: the zero meant nothing
+
+*Added 2026-12-21.* A suite can only miss a bug that is there, and this run had none. So the suites were given some, with [`scripts/broken-code-test.py`](scripts/broken-code-test.py):
+
+1. Start from working code: the 17 solutions from this run, plus 17 written for the same tasks by a small open model running on a laptop (`nemotron-3.5-bolt:e4b-q4_K_M`, in [`scripts/broken-code-solutions.json`](scripts/broken-code-solutions.json)). All 34 pass the expert suite.
+2. Make every one-step change on a fixed list: flip a comparison, swap an arithmetic operator, swap `and` and `or`, drop a `not`, flip `True` and `False`, shift a number by one, blank a string (or fill an empty one), drop a line, return nothing. None are picked by hand. That gives 778 distinct programs.
+3. Run the expert suite and this run's LLM-written suite on each. A suite catches a change when a test that passed on the original code now fails. The two LLM tests that already fail on the original (the two disagreements above) are left out.
+
+| | Changes |
+|---|---|
+| Made | 778 |
+| Caught by the expert suite | 706 |
+| Of those, caught by the LLM-written suite | **705** |
+| Caught by the LLM-written suite only | 25 |
+| Caught by neither | 47 |
+
+The one miss is in `snake-to-camel`: deleting the loop that skips a leading underscore. Only the expert's `_leading` test notices, the same rule the prompt never states. Of the 25 extra catches, 23 are cases the expert suite never tries, such as 500 in Roman numerals. The other two are an IPv4 check that returns `None` for a bad address, which the expert's `assertFalse` accepts.
+
+Of the 47 nobody caught, eight are real bugs both suites let through: a wrong default in `retry-with-backoff`, which neither suite checks. Most of the rest behave the same as the original, return `None` where it returned `False`, or need input the prompt rules out or never mentions.
+
+**What this supports:** on these small tasks, the model's tests catch nearly every bug the expert's do. **What it does not:** this is one set of LLM-written tests, one-step bugs only, on a suite this run has already outgrown. A requirement that the code and the tests misread the same way passes both, and this test cannot see that.
+
+Rerun it with `python3 scripts/broken-code-test.py` (about 30 seconds).
 
 ## What the demo data got wrong
 
@@ -65,12 +93,12 @@ The seeded demo data was built before any real run existed, to make the dashboar
 | | Seeded demo (`claude-sonnet-4-6`) | Real run (`claude-sonnet-5`) |
 |---|---|---|
 | pass@1 | 13/17 (76%) | **17/17 (100%)** |
-| `llm_missed` | 3 | **0** |
+| `llm_missed` | 3 | **0**, with nothing to miss |
 | `llm_stricter` | 0 | **2** |
 | Overall agreement | 82.4% | 88.2% |
 | `edge_cases` band | `unsafe` (0.50) | `supervised` (0.75) |
 
-The demo was seeded to dramatize `llm_missed`, LLM-written tests waving through broken code. **The real run produced zero of those and two of the opposite.** The direction of the error inverted.
+The demo was seeded to dramatize `llm_missed`, LLM-written tests waving through broken code. The real run produced two of the opposite, and none of those, because nothing was broken. The broken-code test above settled it against the demo: 1 miss in 706.
 
 The thesis survives (do not let an LLM decide pass or fail, because its verdict disagreed with the expert's on 2 of 17 solutions) but the *reason* changed, and a reader who only saw the demo would have learned the wrong failure mode. This is recorded rather than quietly overwritten, because the gap between plausible seeded data and one real run is the entire argument for running the real thing.
 
