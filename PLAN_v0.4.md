@@ -26,6 +26,8 @@ All four capabilities shipped, and every item in the definition of done was met.
 
 The plan assumed `llm_missed` (LLM-authored tests passing code an expert suite catches) was the failure mode worth instrumenting, and the seeded demo data was built to dramatize it with 3 such cases. The first real run produced **`llm_missed` = 0 and `llm_stricter` = 2**: the LLM suites never waved through broken code, and twice they failed correct code by inventing a requirement the prompt never stated. The layer was worth building, but the story it tells is the opposite of the one the plan expected.
 
+**Corrected 2026-12-21:** that zero could not have been anything else, since every solution passed the expert suite. A later test on deliberately broken code found the LLM-written suite missed 1 of the 706 bugs the expert suite caught. The two extra failures were cases the prompt leaves out, so "inventing a requirement" was too strong as well. See [FINDINGS.md](FINDINGS.md#correction-the-zero-meant-nothing).
+
 The run also revealed something outside the plan's scope entirely: at 17/17 pass@1 on `claude-sonnet-5`, **the suite saturates and no longer discriminates between models**. That makes Horizon 1 (repo-level, multi-file tasks) the blocking priority rather than a later nice-to-have.
 
 Full numbers and analysis: [FINDINGS.md](FINDINGS.md).

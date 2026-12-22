@@ -8,6 +8,7 @@ Design doc: [PLAN_v0.5.md](PLAN_v0.5.md).
 - **Start here panel** on the Overview: the three findings from the loaded run, each linking to the view that proves it. Derived from the run data, not hard-coded, so it stays true when the numbers change.
 - **Hash routing** (`#overview`, `#tasks`, `#authorship`, `#compare`) so a link opens on the finding it is about.
 - **Demo runs no longer masquerade as results.** Real runs are the default, demo runs sit behind a toggle, and comparing a demo run against a live one now says plainly that the difference is not a measured improvement.
+- **Corrected: "the LLM-written tests missed nothing."** Every solution in the 2026-07-28 run passed, so `llm_missed` could only be zero. The dashboard and CLI now show it against the solutions the expert suite failed ("0 of 0"), and `scripts/broken-code-test.py` gives both suites deliberately broken code: the LLM-written tests missed 1 of the 706 bugs the expert suite caught. Also fixed: the README's description of the demo run, whose "LLM" suites were written by hand.
 
 ## 0.4.0 - Closing the loop
 

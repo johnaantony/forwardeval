@@ -381,7 +381,7 @@ async function main() {
     console.log(`\n── Test authorship (human vs LLM) ───────────`);
     console.log(`  mode=${ta.mode} verdict-from=${ta.verdictSource}  compared ${ta.comparedTasks} tasks`);
     console.log(`  agreement: ${(ta.agreementRate * 100).toFixed(1)}% (${ta.agree}/${ta.comparedTasks})`);
-    console.log(`  LLM tests MISSED what the expert caught: ${ta.llmMissed}   LLM stricter: ${ta.llmStricter}`);
+    console.log(`  LLM tests MISSED what the expert caught: ${ta.llmMissed} of ${ta.comparedTasks - ta.humanPassAt1}   LLM stricter: ${ta.llmStricter}`);
     console.log(`  pass@1 under human suite: ${ta.humanPassAt1}   under LLM suite: ${ta.llmPassAt1}`);
     console.log(`  test cases authored - human: ${ta.humanTestCount}  LLM: ${ta.llmTestCount}`);
     console.log(`  LLM test-gen cost: ${ta.testGenTokens.total.toLocaleString()} tok${ta.testGenCost !== null ? " ($" + ta.testGenCost.toFixed(4) + ")" : ""}`);

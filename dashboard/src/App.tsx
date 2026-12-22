@@ -190,7 +190,7 @@ export default function App() {
           {tab === "authorship" && active.summary.testAuthorship && (
             <>
               <TabIntro
-                what="The same solutions scored twice: by the expert's hidden suite, and by a suite the model wrote from the prompt alone."
+                what="The same solutions scored twice: by the expert's hidden suite, and by a suite the model wrote without seeing it."
                 todo="Read the band per category to see where an LLM judge could be trusted, and where the sample is too small to say."
               />
               <TestAuthorship run={active} />

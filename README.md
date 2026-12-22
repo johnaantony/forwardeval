@@ -15,13 +15,13 @@ Built for **forward-deployed engineers**: you ship AI-written code into a custom
 
 ## What one real run found
 
-The first live run (17 tasks, `claude-sonnet-5`, 2026-07-28, [full write-up](FINDINGS.md)) produced three findings, and the uncomfortable one is the headline:
+The first live run (17 tasks, `claude-sonnet-5`, 2026-07-28, [full write-up](FINDINGS.md)) and one follow-up test produced three findings, and the uncomfortable one is the headline:
 
 1. **The suite is saturated: 17/17 pass@1.** A perfect score is not a good benchmark result, it is the end of a benchmark's useful life. This suite can no longer tell two frontier models apart, which is why harder repo-level tasks are the next release and not a someday item.
-2. **The LLM-authored test suites were stricter, not laxer.** The metric this project was built to warn about (`llm_missed`: model-written tests waving through code an expert suite catches) came back **zero**. Instead, twice the model invented a requirement the prompt never stated and failed correct code. Both cases traced back to an under-specified prompt, which makes an LLM-authored suite a usable **spec-ambiguity detector** even when it is a bad grader.
+2. **Claude's tests nearly matched the expert's: of 706 planted bugs the expert tests caught, they missed one.** The July run could not show this. `llm_missed` (bugs the expert tests catch and the model's tests let through) came back **zero**, but every solution had passed, so there was nothing to miss. So on 2026-12-21, working code from two models was broken on purpose, 778 one-step changes, and both suites ran on each. Claude's tests caught 705 of the expert's 706, plus 25 the expert tests let through. In July they also failed two solutions the expert tests passed, each time on a case the prompt never mentions, which makes them a handy way to find gaps in a prompt. [Method and limits](FINDINGS.md#correction-the-zero-meant-nothing).
 3. **Writing the tests cost more than running the eval.** Authoring the LLM suites was 36% of the tokens but **59% of the spend**, because generating tests is output-heavy and output bills at 5x input.
 
-Finding 2 contradicts what this project claimed before the run. The correction is published rather than quietly edited, because the gap between plausible seeded data and one real run is the entire argument for running the real thing.
+Finding 2 has been corrected twice. The demo data said model-written tests let bugs through. The July version of this page said they let none through, on a run where no other answer was possible. Both corrections stay published, because a check that cannot fail tells you nothing, and that includes this project's own.
 
 ## Who it's for
 
@@ -145,7 +145,7 @@ No API key yet? The repo ships with **demo runs** so the dashboard renders immed
 node scripts/make-demo.mjs && node scripts/sync-results.mjs
 ```
 
-In the demo files the **test verdicts are real** (Python is actually executed against the hidden suites); only the transcripts and token counts are simulated. They are clearly flagged in the UI and are replaced by any real run.
+In the demo files the **test verdicts are real** (Python is actually executed against the hidden suites). The transcripts and token counts are simulated, and the "LLM-written" test suites were written by hand. They are clearly flagged in the UI and are replaced by any real run.
 
 ### CLI options
 
@@ -247,9 +247,11 @@ In `both` and `llm` mode the **same agent solution** is scored by both suites, a
 | **`llm_missed`** | the LLM suite PASSES but the expert suite FAILS: the LLM did not test an edge case the expert caught (false confidence) |
 | `llm_stricter` | the LLM suite FAILS but the expert suite PASSES: over-constrained, or it caught something the expert did not |
 
+**Read `llm_missed` against the number of solutions the expert suite failed.** If it failed none, a zero only means there was nothing to miss, and the dashboard shows it as "0 of 0". To give a suite something to miss, `python3 scripts/broken-code-test.py` breaks working code on purpose and counts what each suite catches.
+
 The **Test authorship** tab in the dashboard rolls this up: agreement rate, `llm_missed` count (the headline), pass@1 under each author, how many test cases each side wrote, and the token cost of LLM test generation. Click any task to read the LLM-generated test file next to both verdicts.
 
-In the bundled demo run, the LLM-authored suites pass two solutions the expert suite catches as buggy (`word-count-edgecases`, `token-bucket-rate-limiter`), the expert wrote 47 test cases to the LLM's 18, and the LLM suite shows a *higher* pass rate than the expert suite. That higher number is the trap: more green, less truth. The point is not that LLM-authored tests are useless (on most tasks here they agree); it is knowing **which** tasks still need the expert.
+The bundled demo run shows what a miss looks like. Its "LLM" suites were written by hand, and some leave out an edge case on purpose, so it is an illustration. They pass three solutions the expert suite fails (`token-bucket-rate-limiter`, `validate-ipv4`, `word-count-edgecases`), and the pass rate looks *higher* for it. That higher number is the trap: more green, less truth.
 
 ## Adding a task
 
